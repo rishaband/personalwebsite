@@ -172,6 +172,97 @@ a {
     0 0 100px rgba(20, 30, 70, 0.3);
 }
 
+/* Full-bleed cover photo at the top of an experience page */
+.exp-hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+}
+
+.exp-hero__bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.04);
+}
+
+.exp-hero__bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(10, 10, 10, 0.32) 0%,
+    rgba(10, 10, 10, 0.12) 40%,
+    rgba(14, 14, 14, 0.72) 84%,
+    #141414 100%
+  );
+}
+
+.exp-hero__back {
+  position: absolute;
+  top: 26px;
+  left: 28px;
+  z-index: 3;
+  color: rgba(240, 240, 240, 0.82);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: color 180ms ease, text-shadow 180ms ease;
+}
+
+.exp-hero__back:hover {
+  color: #ffffff;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.7), 0 0 18px rgba(255, 255, 255, 0.3);
+}
+
+.exp-hero__cue {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+  transition: color 200ms ease;
+}
+
+.exp-hero__cue:hover {
+  color: #ffffff;
+}
+
+.exp-hero__cue i {
+  font-size: 1rem;
+  animation: hero-bob 1.9s ease-in-out infinite;
+}
+
+@keyframes hero-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+
+.exp-hero + .experience-shell {
+  padding-top: 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-hero__cue i { animation: none; }
+}
+
+@media (max-width: 640px) {
+  .exp-hero__back {
+    top: 18px;
+    left: 18px;
+  }
+}
+
 .section {
   margin-top: 20px;
   scroll-margin-top: 24px;
