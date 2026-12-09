@@ -382,6 +382,20 @@ a {
   white-space: nowrap;
 }
 
+.article-content pre,
+.article-content pre code {
+  white-space: pre;
+  text-transform: none;
+}
+
+.article-content pre code {
+  display: block;
+  background: transparent;
+  color: #e28f86;
+  padding: 0;
+  border-radius: 0;
+}
+
 .article-content .section ul {
   margin: 0 0 12px;
   padding-left: 22px;
