@@ -1,6 +1,6 @@
 ---
 title: building an alu in verilog
-date: 2025-05-28
+date: 2026-05-28
 description: how to build an alu in verilog
 author: rishab anand
 
