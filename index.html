@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="icon" type="image/png" href="f-sig.png">
     <link rel="stylesheet" href="css/animate.css">
+    <script src="js/clean-url.js"></script>
 
 </head>
  
@@ -31,8 +32,9 @@
         -->
         <div class="content">
     
-            <div class="label-content">
-                <h1 class="site-name" id="name">rishab anand</h1>
+            <div class="home-stage">
+            <div class="home-intro">
+                <h1 class="site-name" id="name">rish</h1>
                 <div class="social-links">
                     <a href="mailto:r25anand@uwaterloo.ca" class="icon-link" aria-label="email">
                         <i class="fa-solid fa-envelope"></i>
@@ -47,9 +49,15 @@
                         <i class="fa-brands fa-x-twitter"></i>
                     </a>
                 </div>
+            </div>
 
-            
-               
+            <aside class="pixel-bust" aria-label="interactive pixel bust">
+                <div class="pixel-bust__frame">
+                    <canvas id="pixel-bust-canvas" width="360" height="390"></canvas>
+                </div>
+            </aside>
+
+            <div class="label-content">
                 <div class="career-stack">
                     <p class="career-group">currently</p>
 
@@ -61,20 +69,20 @@
                         </span>
                     </a>
 
-                    <a class="career-row career-row--hint" href="aws/index.html" data-start="2026-09" data-end="2026-12">
+                    <p class="career-group">previously</p>
+
+                    <a class="career-row career-row--hint" href="/aws/" data-start="2026-09" data-end="2026-12">
                         <span class="career-role">software development engineering intern</span>
                         <span class="career-org-group">
                             <span class="career-org">
-                                <img class="career-icon" src="images/awspic.jpg" alt="Amazon Web Services logo">
+                                <img class="career-icon" src="images/awslogo.jpeg" alt="Amazon Web Services logo">
                                 <span>amazon web services</span>
                             </span>
                             <span class="row-hint" aria-hidden="true">read more</span>
                         </span>
                     </a>
 
-                    <p class="career-group">previously</p>
-
-                    <a class="career-row career-row--hint" href="ford/index.html" data-start="2026-01" data-end="2026-04">
+                    <a class="career-row career-row--hint" href="/ford/" data-start="2026-01" data-end="2026-04">
                         <span class="career-role">software engineering intern</span>
                         <span class="career-org-group">
                             <span class="career-org">
@@ -85,29 +93,29 @@
                         </span>
                     </a>
 
-                    <a class="career-row career-row--hint" href="jnj/index.html" data-start="2025-09" data-end="2025-11">
+                    <a class="career-row career-row--hint" href="/jnj/" data-start="2025-09" data-end="2025-11">
                         <span class="career-role">software engineering intern</span>
                         <span class="career-org-group">
                             <span class="career-org">
-                                <img class="career-icon" src="https://www.jnj.com/favicon.ico" alt="Johnson and Johnson">
+                                <img class="career-icon" src="images/jnjnewlogo.png" alt="Johnson and Johnson">
                                 <span>johnson & johnson</span>
                             </span>
                             <span class="row-hint" aria-hidden="true">read more</span>
                         </span>
                     </a>
 
-                    <a class="career-row career-row--hint" href="prgx/index.html" data-start="2024-09" data-end="2024-12">
+                    <a class="career-row career-row--hint" href="/prgx/" data-start="2024-09" data-end="2024-12">
                         <span class="career-role">software engineering intern</span>
                         <span class="career-org-group">
                             <span class="career-org">
-                                <img class="career-icon" src="images/ardian.jpg" alt="PRGX logo">
-                                <span>ardian</span>
+                                <img class="career-icon" src="images/newprgxhome.avif" alt="PRGX Global logo">
+                                <span>prgx global</span>
                             </span>
                             <span class="row-hint" aria-hidden="true">read more</span>
                         </span>
                     </a>
 
-                    <a class="career-row career-row--hint" href="walker/index.html" data-start="2024-01" data-end="2024-04">
+                    <a class="career-row career-row--hint" href="/walker/" data-start="2024-01" data-end="2024-04">
                         <span class="career-role">performance engineering intern</span>
                         <span class="career-org-group">
                             <span class="career-org">
@@ -124,6 +132,7 @@
                     <div id="blog-list" class="blog-list" aria-live="polite"></div>
                 </div>
 
+            </div>
             </div>
 
         </div>
@@ -147,6 +156,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.6.3"></script>
     <script src="javascript/js/bootstrap.js"></script>
     <script src="js/blog-list.js"></script>
+    <script src="js/pixel-bust.js"></script>
     <script src="js/main.js"> </script>
     <script>
         function updateTime() {

@@ -396,6 +396,10 @@ a {
   border-radius: 0;
 }
 
+.keep-case {
+  text-transform: none;
+}
+
 .article-content .section ul {
   margin: 0 0 12px;
   padding-left: 22px;

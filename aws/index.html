@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/website-styles/experience-layout.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="/js/clean-url.js"></script>
   <style>
     html {
       scroll-behavior: smooth;
@@ -35,7 +36,7 @@
 
   <header class="exp-hero">
     <div class="exp-hero__bg" style="background-image: url('/images/newawsimg.jpeg');"></div>
-    <a class="exp-hero__back" href="/index.html">&larr; home</a>
+    <a class="exp-hero__back" href="/">&larr; home</a>
     <a class="exp-hero__cue" href="#story">
       <span>scroll to learn more</span>
       <i class="fa-solid fa-chevron-down"></i>
@@ -46,22 +47,538 @@
     <main class="article-content">
       <section class="article-header section" data-toc-title="overview">
         <h1>amazon web services</h1>
-        <p class="article-meta">software development engineering intern</p>
+        <p class="article-meta">software development engineer intern</p>
         <p class="article-meta">september 2026 &mdash; december 2026</p>
       </section>
 
       <section class="section" data-toc-title="role">
         <h2>role</h2>
         <p>
-          amazon web services is amazon's cloud computing platform. i will be joining the AWS Backup team, which is a centralized service that lets you back up data across AWS services. so things like EBS volumes, RDS databases, DynamoDB tables, and S3 buckets all from one place. more specifically, i'm joining the job orchestration team, which owns the system that actually drives those backup jobs to completion. that means pulling jobs off queues, distributing them across a fleet of workers, handling throttling and retries from downstream services, and making sure everything runs reliably at a very large scale. the team sits within the broader AWS Data Protection org, which is focused on keeping customer data durable and recoverable.
+          i joined amazon web services as a software development engineer intern on the aws backup team. most of my work involved the control plane, which is essentially the layer responsible for managing resources, processing api requests, enforcing access control, and coordinating operations across the underlying infrastructure.
+        </p>
+        <p>
+          i worked primarily with java on the backend and react/typescript on the console. this internship was quite different from my previous ones as i was modifying an existing distributed system with established contracts and security guarantees, which introduces a completely different set of engineering problems.
+        </p>
+        <p>
+          the examples below are simplified, generalized versions of the engineering concepts i encountered rather than descriptions of aws's internal implementation.
         </p>
         <p><a href="https://aws.amazon.com/" target="_blank">website <i class="fa-solid fa-arrow-up-right-from-square"></i></a></p>
       </section>
 
       <section class="section" data-toc-title="work product">
         <h2>work product</h2>
+
         <p>
-          coming soon.
+          <b>the problem with redundant information</b>
+        </p>
+        <p>
+          imagine you have a cloud storage system where every resource belongs to some container. each resource has a globally unique identifier, and each container has its own identifier as well.
+        </p>
+        <p>
+          now lets say you want to retrieve information about a resource. traditionally, an api might require both identifiers:
+        </p>
+        <pre class="memory-editor">getResource(containerId, resourceId)</pre>
+        <p>
+          but if the resource identifier is already globally unique, why do we need the container identifier?
+        </p>
+        <p>
+          the system already knows which container the resource belongs to. somewhere in a database, there is a relationship between the two. requiring the caller to provide both is essentially asking them for information that the system already has.
+        </p>
+        <p>
+          this becomes annoying when the caller only has the resource identifier. maybe they received it through an event, stored it in a database, or obtained it from another service that knows nothing about the container.
+        </p>
+        <p>
+          so now the caller has to discover the container before doing anything useful with the resource.
+        </p>
+        <p>
+          the naive way of doing this would look something like:
+        </p>
+        <pre class="memory-editor">containers = listContainers()
+
+for container in containers:
+    result = getResource(container.id, resourceId)
+
+    if result exists:
+        return result</pre>
+        <p>
+          assuming the initial list fits into a single response, in the worst case you now have N+1 api calls for an operation that should conceptually only require one.
+        </p>
+        <p>
+          the interesting thing here is that those aren't just N+1 function calls. each one is a network request that needs to be authenticated, authorized, processed, and potentially translated into one or more database operations.
+        </p>
+        <p>
+          so the actual cost of redundant information is much greater than it initially looks.
+        </p>
+        <p>
+          moving resource discovery behind the service boundary can reduce the number of client-side requests from O(N) to O(1). this doesnt necessarily mean the entire operation is constant time internally, but from the caller's perspective the number of requests no longer depends on the number of containers they have.
+        </p>
+        
+
+        <h3>a resource identifier is not an authorization decision</h3>
+        <p>
+          this was probably the most interesting part of the internship for me. it was also the part where i was grilled the most on my code from senior engineers on my team.
+        </p>
+        <p>
+          in a normal application, when you think of an identifier, you think of it as a way to find something. a primary key in a database, a hash map key, an object id, etc.
+        </p>
+        <p>
+          but in a multi-tenant cloud system, the identity of a resource also determines which security context applies to it.
+        </p>
+        <p>
+          there are essentially 3 separate questions here:
+        </p>
+        <ol class="tabbed-list">
+          <li>what resource is the caller trying to access?</li>
+          <li>who owns that resource?</li>
+          <li>is the caller actually allowed to perform the requested operation?</li>
+        </ol>
+        <p>
+          these sound like they should be the same question, but they are not.
+        </p>
+        <p>
+          consider two customers, <span class="keep-case">A</span> and <span class="keep-case">B</span>, on a shared cloud infrastructure. both customers interact with the same service, but each has their own resources, permissions, and security boundaries.
+        </p>
+        <p>
+          the fact that the service can find a resource belonging to customer <span class="keep-case">B</span> does not mean customer <span class="keep-case">A</span> should be able to access it.
+        </p>
+        <p>
+          this is the distinction between <b>resource resolution and authorization.</b>
+        </p>
+        <p>
+          resource resolution answers the question of what object we are dealing with. authorization answers the question of what we are permitted to do with that object.
+        </p>
+        <p>
+          the former must never imply the latter.
+        </p>
+
+        <h3>identity-based vs resource-based policies</h3>
+        <p>
+          to understand why this matters, its worth looking at two different types of access control.
+        </p>
+        <p>
+          <b>identity-based policies</b> are attached to a principal (a user, role, service identity, etc). they describe what that principal is allowed to do.
+        </p>
+        <p>
+          <b>resource-based policies</b> are attached to the resource itself. they describe who can access that resource and under what conditions.
+        </p>
+        <p>
+          you can think of these as two different perspectives on the same operation.
+        </p>
+        <pre class="memory-editor">identity policy:
+    what am i allowed to access?
+
+resource policy:
+    who is allowed to access me?</pre>
+        <p>
+          in a multi-tenant system, particularly when resources are shared across account boundaries, both perspectives can matter.
+        </p>
+        <p>
+          the authorization layer needs accurate information about the caller, the requested action, the target resource, and its ownership context before it can make a decision. the actual policy evaluation rules can also include explicit denies and additional restrictions.
+        </p>
+        <p>
+          this is why something as seemingly insignificant as changing how an api identifies a resource can become a security-sensitive architectural change.
+        </p>
+        <p>
+          you aren't necessarily changing the permissions system itself, but you are changing how information is supplied to it.
+        </p>
+        <p>
+          and the correctness of a decision-making system depends on the correctness of its inputs.
+        </p>
+
+        <h3>maintaining consistency across system boundaries</h3>
+        <p>
+          another interesting architectural problem is how to maintain a consistent understanding of a resource throughout the lifetime of a request.
+        </p>
+        <p>
+          a simplified request lifecycle in a backend service might look something like this:
+        </p>
+        <pre class="memory-editor">incoming request
+       |
+       v
+resource identification
+       |
+       v
+authorization
+       |
+       v
+operation execution
+       |
+       v
+response</pre>
+        <p>
+          each of these stages serves a different purpose.
+        </p>
+        <p>
+          one of the design principles i became much more familiar with at aws was the importance of keeping the context used during authorization consistent with the context used during execution.
+        </p>
+        <p>
+          these are two logically separate stages, but they cannot operate on unrelated assumptions about which resource is being accessed.
+        </p>
+        <p>
+          one common architectural approach is to establish a canonical resource identity and carry that identity through the lifetime of the request.
+        </p>
+        <p>
+          this brings us to something called request-scoped context.
+        </p>
+
+        <h3>request-scoped context</h3>
+        <p>
+          request-scoped context is essentially a collection of information associated with an individual request that can be carried between different layers of an application.
+        </p>
+        <p>
+          you might have information such as:
+        </p>
+        <pre class="memory-editor">request context:
+    request identifier
+    authenticated principal
+    canonical resource identity
+    resource ownership information</pre>
+        <p>
+          the important part is that this information belongs to one request and shouldn't accidentally leak into another.
+        </p>
+        <p>
+          why not just use some shared global state for this?
+        </p>
+        <p>
+          because a backend service is handling many requests concurrently. different requests can originate from completely different customers and execute at overlapping points in time.
+        </p>
+        <p>
+          if you put request-specific information into shared mutable state without proper isolation, you introduce the possibility of one request interfering with another.
+        </p>
+        <p>
+          request-scoped context provides a way to communicate information between layers without introducing that kind of global dependency.
+        </p>
+        <p>
+          it also helps with separation of concerns. the component responsible for performing an operation doesnt necessarily need to understand every detail of how the resource was identified.
+        </p>
+        <p>
+          at the same time, carrying the identity forward doesnt magically guarantee that the underlying resource state remains unchanged.
+        </p>
+        <p>
+          another request might modify or delete the resource between the time we initially inspect it and the time we operate on it.
+        </p>
+        <p>
+          this is a broader problem in concurrent systems known as time-of-check to time-of-use (toctou).
+        </p>
+        <pre class="memory-editor">t0: inspect resource state
+t1: another operation changes the resource
+t2: act on the resource</pre>
+        <p>
+          depending on the guarantees a system needs to provide, you might address this through transactions, conditional writes, version checks, locking, or additional state validation.
+        </p>
+        <p>
+          the bigger takeaway here is that <b>consistency of identity and consistency of state are two different problems.</b> solving one doesn't automatically solve the other.
+        </p>
+
+        <h3>the frontend was also a distributed systems problem</h3>
+        <p>
+          a good chunk of my work also involved the console.
+        </p>
+        <p>
+          i think frontend engineering is sometimes oversimplified as just rendering information that the backend gives you. but when a frontend consumes data from multiple independently operated services, it starts inheriting some of the same problems that exist in distributed backend systems.
+        </p>
+        <p>
+          one such problem is joining two datasets when neither dataset is fully available locally.
+        </p>
+
+        <p>
+          <b>joining two paginated datasets</b>
+        </p>
+        <p>
+          imagine we have two apis.
+        </p>
+        <p>
+          api <span class="keep-case">A</span> returns a list of resources:
+        </p>
+        <pre class="memory-editor">resource_id    created_at
+r1             10:00
+r2             08:00
+r3             12:00</pre>
+        <p>
+          api <span class="keep-case">B</span> returns additional metadata associated with those resources:
+        </p>
+        <pre class="memory-editor">resource_id    metadata
+r3             {...}
+r1             {...}
+r2             {...}</pre>
+        <p>
+          if both datasets were already in memory, this would be pretty easy. build a hash map out of the second dataset, iterate over the first, and look up the corresponding information.
+        </p>
+        <p>
+          assuming normal hash map performance, this would take O(N+M) time, where N and M are the sizes of the two datasets.
+        </p>
+        <p>
+          but what happens when both datasets are paginated?
+        </p>
+        <p>
+          now you might have thousands of records on either side, and you only have access to a small portion of them at any given time.
+        </p>
+        <p>
+          on top of that, the two apis might have completely different ordering guarantees.
+        </p>
+        <p>
+          api <span class="keep-case">A</span> might return records in no particular order while api <span class="keep-case">B</span> returns them in descending order of creation time.
+        </p>
+        <p>
+          so you cant just fetch page 1 from both apis and assume that the corresponding records are going to be there.
+        </p>
+        <p>
+          pagination is local to each data source. page 1 of one dataset has no inherent relationship to page 1 of another.
+        </p>
+
+        <p>
+          <b>the naive approaches</b>
+        </p>
+        <p>
+          there are a few ways you could solve this.
+        </p>
+        <p>
+          <b>1. fetch metadata individually for every resource</b>
+        </p>
+        <p>
+          for every row on the screen, make another request to retrieve the additional information.
+        </p>
+        <p>
+          this is easy to implement, but you end up with another variation of the N+1 problem. the number of network requests grows with the number of visible resources.
+        </p>
+        <p>
+          you could parallelize the requests, but parallelization doesn't eliminate the work. it just changes when the work gets done.
+        </p>
+        <p>
+          you are still generating the same amount of traffic against the underlying service.
+        </p>
+        <p>
+          <b>2. fetch the entire second dataset</b>
+        </p>
+        <p>
+          keep fetching pages until you have all of the metadata locally, build a hash map, and then do the join.
+        </p>
+        <p>
+          this avoids individual requests for each resource, but introduces a different problem.
+        </p>
+        <p>
+          what if the dataset contains 100,000 records and the user only wants to see 20 of them?
+        </p>
+        <p>
+          you are now transferring and storing a ridiculous amount of information for something that the user might not even look at.
+        </p>
+        <p>
+          <b>3. incrementally retrieve and reconcile the data</b>
+        </p>
+        
+        <p>
+          instead of trying to construct the complete joined dataset, you focus on retrieving enough information to satisfy the current view.
+        </p>
+        <p>
+          render the primary dataset immediately. fetch additional metadata asynchronously, merge whatever matches the visible resources, and continue fetching only when it makes sense to do so.
+        </p>
+        <p>
+          the problem now becomes figuring out what "enough" actually means.
+        </p>
+
+        <p>
+          <b>knowing when to stop</b>
+        </p>
+        <p>
+          this is where the ordering guarantees become useful.
+        </p>
+        <p>
+          lets assume api <span class="keep-case">B</span> returns records in descending order of creation time, and we are looking for metadata associated with a resource created at 10:00.
+        </p>
+        <pre class="memory-editor">page 1:  14:00 ... 13:00
+page 2:  13:00 ... 11:00
+page 3:  11:00 ... 09:00
+page 4:  09:00 ... 07:00</pre>
+        <p>
+          if the timestamp of the corresponding metadata is guaranteed to match the timestamp of the original resource, then once we've gone past 10:00, we know that continuing to fetch older pages won't help us find it.
+        </p>
+        <p>
+          we've turned the ordering of the dataset into information that helps us terminate the search.
+        </p>
+        <p>
+          but theres a subtle problem with that assumption.
+        </p>
+        <p>
+          timestamps from two independent systems might not describe exactly the same event.
+        </p>
+        <p>
+          one system might record when an operation started, and another might record when the operation completed or when its metadata was persisted.
+        </p>
+        <p>
+          so the timestamps can be different even though they describe the same underlying resource.
+        </p>
+        <p>
+          if you terminate the search too early, you could miss a valid match that exists on a subsequent page.
+        </p>
+        <p>
+          one way to account for this is to introduce a tolerance between the timestamps. but the distinction here is that unless the difference between those timestamps is guaranteed to fall within that tolerance, this is a heuristic and not a mathematical guarantee of completeness.
+        </p>
+        <p>
+          this was an interesting lesson for me because a lot of algorithms look perfectly correct until you start questioning the assumptions being made about the input.
+        </p>
+
+        <p>
+          <b>bounding the amount of work</b>
+        </p>
+        <p>
+          even with a stopping condition, there's still a worst case scenario.
+        </p>
+        <p>
+          what if the information you're looking for doesn't exist? what if the ordering assumptions aren't sufficient to terminate the search quickly?
+        </p>
+        <p>
+          without an additional constraint, you could end up traversing a massive dataset just to satisfy one small part of the ui.
+        </p>
+        <p>
+          one useful approach is to give the operation a request budget.
+        </p>
+        <p>
+          for example, in a hypothetical system with 100 records per page, we could limit background retrieval to 5 additional pages for a particular view.
+        </p>
+        <pre class="memory-editor">maximum additional pages:    5
+maximum records retrieved: 500</pre>
+        <p>
+          these are illustrative numbers, but the underlying idea is to put an upper bound on how much additional work the client can initiate.
+        </p>
+        <p>
+          we might not resolve every piece of metadata within that budget, but we can prevent one difficult lookup from triggering an exhaustive traversal.
+        </p>
+        <p>
+          there is an important correctness consideration here though.
+        </p>
+        <p>
+          <b>not finding something within a bounded search is not the same as proving that it doesn't exist.</b>
+        </p>
+        <p>
+          the interface needs to account for the possibility that some metadata simply hasn't been resolved yet.
+        </p>
+        <p>
+          this is a tradeoff between completeness, responsiveness, and the amount of load we want to place on the underlying services.
+        </p>
+        <p>
+          and much like the streaming work i did at ford, the initial ui shouldn't have to wait for all of this to finish before it becomes useful. see <a style="text-decoration: none; color: rgb(195, 97, 12);" href="/ford/">here</a> for that reading.
+        </p>
+        <p>
+          render what you know, progressively fill in what you discover, and dont block the entire application on information that can arrive later.
+        </p>
+
+        <h3>changing a system without breaking it</h3>
+        <p>
+          i think one of the biggest differences between working on a personal project and working on an established cloud service is how much of your work revolves around what you are <b>not</b> supposed to change.
+        </p>
+        <p>
+          in a personal project, if i decide that an api should take a different set of parameters, i can just change the api and update whoever calls it.
+        </p>
+        <p>
+          in a public cloud service, you dont have that luxury.
+        </p>
+        <p>
+          there might be customers running automation that was written years ago. there are different sdk versions, integrations, monitoring systems, and other services that depend on the existing behavior.
+        </p>
+        <p>
+          an api contract is also much more than the shape of its request and response.
+        </p>
+        <p>
+          it includes things like:
+        </p>
+        <ul>
+          <li>which operations are permitted and which are denied</li>
+          <li>how invalid inputs are handled</li>
+          <li>which errors are returned under different conditions</li>
+          <li>what information is recorded for auditing</li>
+          <li>how the system behaves when dependencies fail</li>
+        </ul>
+        <p>
+          you could preserve the exact same response schema and still break backward compatibility by changing any of these things.
+        </p>
+
+        <p>
+          <b>testing equivalence instead of just testing output</b>
+        </p>
+        <p>
+          one testing methodology i gained a much better appreciation for was differential testing.
+        </p>
+        <p>
+          normally when you write a test, you define an input, execute some code, and assert that the output matches what you expect.
+        </p>
+        <p>
+          but if you are introducing a new way of performing an operation that already exists, you have something even more useful: a reference implementation of the expected behavior.
+        </p>
+        <p>
+          conceptually, you can do something like:
+        </p>
+        <pre class="memory-editor">expected = existing_operation(input)
+actual   = new_operation(equivalent_input)
+
+assert equivalent(actual, expected)</pre>
+        <p>
+          the interesting thing is that you don't only do this for successful responses.
+        </p>
+        <p>
+          you also want to establish that the behavior remains consistent across invalid inputs, denied requests, missing resources, and dependency failures.
+        </p>
+        <p>
+          obviously the two responses might contain information that is intentionally different, such as request identifiers or timestamps, so equivalence does not always mean byte-for-byte equality.
+        </p>
+        <p>
+          the point is to identify the actual contract and verify that the new behavior preserves it.
+        </p>
+        <p>
+          this is particularly useful when you are extending a mature system because it forces you to understand the guarantees that already exist instead of creating your own definition of correctness from scratch.
+        </p>
+
+        <p>
+          <b>not all abstractions should be reused</b>
+        </p>
+        <p>
+          towards the latter part of my internship, i worked on a second architectural design that explored extending some of the concepts from my initial project to additional operations.
+        </p>
+        <p>
+          one of the questions that came up was whether an abstraction designed for one type of operation should automatically be reused for another.
+        </p>
+        <p>
+          generally speaking, engineers are encouraged to avoid duplicating code. but i think there is a point where trying too hard to generalize something can actually make a system harder to reason about.
+        </p>
+        <p>
+          consider the difference between reading an object, updating an object, and permanently deleting an object.
+        </p>
+        <p>
+          all three operations might need to identify the same object, but that doesn't mean they should necessarily have identical constraints around how the operation can be performed.
+        </p>
+        <p>
+          the consequences of getting something wrong are different.
+        </p>
+        <p>
+          a useful abstraction should capture the behavior that is genuinely shared while leaving room for the constraints that are specific to each operation.
+        </p>
+        <p>
+          the second design went through review and ultimately the team decided not to proceed with the additional implementation during my internship. something i was quite happy about though was that the feedback on my second design was considerably better than the feedback i received on my first one.
+        </p>
+        <p>
+          i think learning how to write and defend a technical design, understand the alternatives, and recognize where an abstraction stops being useful was one of the more valuable parts of this experience.
+        </p>
+
+        <h3>takeaways</h3>
+        <p>a few things i learned:</p>
+        <ul>
+          <li><b>knowing where a resource is and having permission to access it are two fundamentally different things.</b></li>
+          <li><b>reducing network requests is often more valuable than optimizing individual function calls.</b></li>
+          <li><b>ordering guarantees are information, and good algorithms can take advantage of that information.</b></li>
+          <li><b>bound the amount of work a system can initiate, particularly when dealing with potentially large or unknown datasets.</b></li>
+          <li><b>backward compatibility is a behavioral property, not just an api schema property.</b></li>
+          <li><b>an abstraction should preserve the constraints of the system, not hide them.</b></li>
+        </ul>
+        <p>
+          probably the biggest takeaway from aws for me was that the difficulty of software engineering doesn't necessarily scale with the amount of code you need to write.
+        </p>
+        <p>
+          sometimes a relatively small change introduces a series of questions about security, concurrency, state, compatibility, and the behavior of other systems that depend on yours.
+        </p>
+        <p>
+          answering those questions properly is what takes the time.
+        </p>
+        <p>
+          i think that was the most interesting part of this internship.
         </p>
       </section>
     </main>

@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>ardian</title>
+  <title>prgx global</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/website-styles/experience-layout.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="/js/clean-url.js"></script>
   <style>
     html {
       scroll-behavior: smooth;
@@ -29,13 +30,21 @@
     .article-header .article-meta:last-of-type {
       margin-bottom: 18px;
     }
+    .exp-hero__bg {
+      background-color: #6a2aeb;
+      background-image: url('/images/switchprgx.avif'), linear-gradient(90deg, #8813f4 0%, #417ef3 100%);
+      background-size: contain, cover;
+      background-position: center, center;
+      background-repeat: no-repeat, no-repeat;
+      transform: none;
+    }
   </style>
 </head>
 <body>
 
   <header class="exp-hero">
-    <div class="exp-hero__bg" style="background-image: url('/images/ardian_hero.png');"></div>
-    <a class="exp-hero__back" href="/index.html">&larr; home</a>
+    <div class="exp-hero__bg"></div>
+    <a class="exp-hero__back" href="/">&larr; home</a>
     <a class="exp-hero__cue" href="#story">
       <span>scroll to learn more</span>
       <i class="fa-solid fa-chevron-down"></i>
@@ -45,7 +54,7 @@
   <div class="experience-shell" id="story">
     <main class="article-content">
       <section class="article-header section" data-toc-title="overview">
-        <h1>ardian</h1>
+        <h1>prgx global</h1>
         <p class="article-meta">software engineering intern</p>
         <p class="article-meta">september 2024 &mdash; december 2024</p>
       </section>
@@ -53,40 +62,247 @@
       <section class="section" data-toc-title="role">
         <h2>role</h2>
         <p>
-          ardian is a global private investment house($200bn AUM) with a strong focus on long-term value creation.
-          i contributed as a software engineer intern on the prgx division(more specifically on the audit recovery team).
+          during my time at prgx, i worked on their client-facing audit portal, a fairly large application maintained by multiple software engineering teams. the portal allowed clients to explore financial transactions, audit findings, recovered payments, aggregated reports, and various financial dashboards.
         </p>
-        <p><a href="https://www.ardian.com/" target="_blank">website <i class="fa-solid fa-arrow-up-right-from-square"></i></a></p>
+        <p>
+          most of my work on this particular project involved extending an existing typescript api layer that sat between the client-facing application and a number of underlying backend services.
+        </p>
+        <p>
+          one of the more interesting engineering problems i encountered was reducing redundant upstream requests while improving the application's behavior under concurrent load.
+        </p>
+        <p><a href="https://www.prgx.com/" target="_blank">website <i class="fa-solid fa-arrow-up-right-from-square"></i></a></p>
       </section>
 
       <section class="section" data-toc-title="work product">
         <h2>work product</h2>
-        <p>
-          i focused on building data-driven infrastructure to streamline audit operations and enhance query efficiency.
-          i began with implementing and improving etl pipelines to extract and transform data from large relational databases
-          for further qa screening. this included optimizing sql queries and views.
-          one of the core projects i worked on involved engineering a gui-driven pipeline in python to automate extraction
-          and organization of embedded objects from complex excel files. this tool simplified internal audit workflows.
-        </p>
-        <p>
-          to manage client datasets, i developed parallel column-level fluctuation detection scripts to identify optimal
-          segmentation criteria. this enabled smart partitioning of combined tables and supported efficient deduplication logic.
-          i also worked on optimizing system stored procedures within the server environment.
-        </p>
-      </section>
 
-      <section class="section" data-toc-title="machine learning">
-        <h2>machine learning</h2>
         <p>
-          i conducted research & development into a random-forest anomaly detection approach for client-statistic report analysis.
-          an internal tool used sql scripts to produce stat reports that were sent back to clients.
-          before delivery, analytics had to validate details like vendor population and field-level patterns against
-          prior years, which was a heavy manual task.
-          using historical validated reports, we trained a model to predict whether rows needed qa attention
-          (binary prediction / confidence scoring).
-          this used isolation forest as the primary approach and gave me strong hands-on experience with model fit
-          against real enterprise data workflows.
+          <b>the problem</b>
         </p>
+        <p>
+          something interesting about financial auditing is that client datasets aren't necessarily independent of one another.
+        </p>
+        <p>
+          consider two clients, <span class="keep-case">A</span> and <span class="keep-case">B</span>, that conduct business with each other. a transaction involving client <span class="keep-case">A</span> could have a corresponding record within client <span class="keep-case">B</span>'s financial data. as the number of business relationships grows, the underlying financial datasets become increasingly interconnected.
+        </p>
+        <p>
+          this creates overlapping data dependencies across the application. combined with the fact that individual dashboards could depend on multiple backend services, we had situations where similar resources were being requested repeatedly within relatively short periods of time.
+        </p>
+        <p>
+          the intermediary api layer was a natural place to address this problem.
+        </p>
+        <pre class="memory-editor">                 client audit portal
+                         │
+                 typescript API layer
+                ┌────────┼────────┐
+                │        │        │
+           backend A  backend B  backend C
+                │        │        │
+                └────────┼────────┘
+                         │
+                  financial data</pre>
+        <p>
+          eliminating a redundant request at this layer could potentially eliminate not just an http call, but also the underlying database queries, response serialization, and other processing performed by downstream services.
+        </p>
+
+        <h3>the limitations of conventional caching</h3>
+        <p>
+          the first part of the optimization involved introducing a ttl-aware lru response cache.
+        </p>
+        <p>
+          the lru component bounded memory consumption by evicting the least recently accessed entries, while the ttl component ensured that previously cached financial data wasn't considered valid indefinitely.
+        </p>
+        <p>
+          however, conventional caching becomes considerably less effective under certain concurrent access patterns.
+        </p>
+        <p>
+          imagine that a frequently accessed financial report has just expired from the cache. the first incoming request observes a cache miss and initiates an upstream call. before that call completes, another 49 requests arrive for the same report.
+        </p>
+        <p>
+          all 49 requests independently observe a cache miss and initiate their own upstream calls.
+        </p>
+        <p>
+          despite having a caching layer, we've effectively generated 50 network requests and potentially 50 executions of the same underlying database query.
+        </p>
+        <p>
+          this is commonly referred to as a cache stampede, and is particularly problematic when frequently accessed resources expire under high request volume.
+        </p>
+
+        <h3>asynchronous execution and request coalescing</h3>
+        <p>
+          what makes this particularly interesting in typescript is that javascript is generally described as having a single-threaded execution model.
+        </p>
+        <p>
+          so how are we encountering a race condition?
+        </p>
+        <p>
+          well, single-threaded execution doesn't mean asynchronous operations execute atomically. whenever a function suspends execution while awaiting a promise, the event loop allows other requests to progress.
+        </p>
+        <p>
+          multiple requests can therefore inspect the same cache before any of them has had an opportunity to populate it.
+        </p>
+        <p>
+          the approach i took was to represent the in-progress computation itself as shared state.
+        </p>
+        <p>
+          rather than only maintaining a cache of completed responses, the api layer also maintained an in-flight registry mapping resource keys to unresolved promises.
+        </p>
+        <pre class="memory-editor">request A ──┐
+request B ──┤
+request C ──┼── shared promise ── upstream service
+     ...    │          │
+request N ──┘          │
+                       └── shared response</pre>
+        <p>
+          when a request encountered a cache miss, it could inspect the in-flight registry to determine whether another request was already fetching the same resource.
+        </p>
+        <p>
+          if such a computation existed, the incoming request would await the existing promise rather than initiate another network call.
+        </p>
+        <p>
+          this effectively changes the relationship between incoming request volume and upstream workload. instead of generating one upstream call per cache miss, the system generates an upstream call per distinct unresolved resource.
+        </p>
+
+        <h3>locking granularity and contention</h3>
+        <p>
+          an important architectural consideration was the granularity at which concurrent requests were coordinated.
+        </p>
+        <p>
+          using a global asynchronous lock would have introduced unnecessary contention between unrelated requests. a slow financial reporting operation could potentially delay a request for an entirely different resource.
+        </p>
+        <p>
+          instead, coordination occurred at the granularity of individual resource keys.
+        </p>
+        <p>
+          requests accessing the same resource were coordinated, while requests accessing independent resources could continue concurrently.
+        </p>
+        <p>
+          the lifetime of the lock also matters. ideally, the critical section only protects the inspection and publication of the in-flight state, rather than the entire duration of the upstream network request.
+        </p>
+        <p>
+          once the promise has been registered, other callers can independently await its completion.
+        </p>
+        <p>
+          this preserves concurrency without allowing redundant upstream computations to occur.
+        </p>
+
+        <h3>managing the request lifecycle</h3>
+        <p>
+          sharing asynchronous computations introduces additional considerations around failure handling.
+        </p>
+        <p>
+          if an upstream request fails, every caller awaiting its associated promise receives the same failure. the rejected promise must subsequently be removed from the in-flight registry, otherwise future requests could continue retrieving a computation that has already failed.
+        </p>
+        <p>
+          the ordering of state transitions is equally important.
+        </p>
+        <p>
+          if the in-flight entry is removed before the completed response becomes visible in the cache, there is a window in which another request can observe neither a cached response nor an active computation and initiate redundant work.
+        </p>
+        <p>
+          conceptually, the lifecycle looks something like this:
+        </p>
+        <pre class="memory-editor">ABSENT ── request ──→ IN_FLIGHT
+   ↑                      │
+   │                      ├── success → CACHED
+   └───── failure ────────┘                │
+                                           │
+   └──────────── TTL expiration ───────────┘</pre>
+        <p>
+          what initially appears to be a straightforward caching optimization starts behaving more like a small coordination state machine.
+        </p>
+
+        <h3>multi-tenancy and data isolation</h3>
+        <p>
+          the overlapping nature of financial datasets also introduces an interesting problem around cache identity.
+        </p>
+        <p>
+          two clients conducting business with one another may have access to overlapping financial records. however, that does not necessarily mean they are entitled to identical representations of those records.
+        </p>
+        <p>
+          a transaction identifier alone may therefore be insufficient to determine whether two requests can safely share a cached response.
+        </p>
+        <p>
+          other factors, including tenant identity, authorization scope, and query parameters, may need to be incorporated into the cache key.
+        </p>
+        <p>
+          the same principle applies to request coalescing. sharing an unresolved promise is effectively equivalent to sharing its eventual response.
+        </p>
+        <p>
+          there is an inherent trade-off between maximizing computational reuse and preserving tenant isolation. in a financial application, correctness and isolation take precedence over achieving higher cache hit rates.
+        </p>
+
+        <h3>controlling upstream pressure</h3>
+        <p>
+          request coalescing is particularly effective when incoming requests target identical resources. however, it does little against a workload consisting entirely of distinct resource keys.
+        </p>
+        <p>
+          to address this, the api layer also implemented per-tenant token-bucket rate limiting.
+        </p>
+        <p>
+          rather than enforcing a rigid number of requests over a fixed window, a token bucket allows clients to accumulate a limited amount of request capacity, which is continually replenished over time.
+        </p>
+        <p>
+          this accommodates the bursty nature of dashboard traffic while constraining sustained request volume.
+        </p>
+        <p>
+          the per-tenant aspect is important because multiple clients share the same underlying infrastructure. without some degree of isolation, a disproportionately active client can consume resources at the expense of other clients.
+        </p>
+        <p>
+          it's also worth distinguishing the responsibilities of rate limiting and request coalescing.
+        </p>
+        <p>
+          even a request that shares an existing promise still consumes application resources, including memory, connection state, and response serialization.
+        </p>
+        <p>
+          rate limiting regulates incoming request pressure, while coalescing reduces redundant downstream work.
+        </p>
+
+        <h3>validation and results</h3>
+        <p>
+          because these changes affected a shared request-serving layer, a significant part of the work involved validating behavior under simulated concurrent load.
+        </p>
+        <p>
+          through integration and stress testing, the implementation demonstrated the ability to coalesce more than 50 concurrent same-key requests into a single upstream invocation, while also handling simulated workloads exceeding 1,000 concurrent requests.
+        </p>
+        <p>
+          for a workload consisting of 50 identical requests, this represents a 98% reduction in upstream invocations.
+        </p>
+        <p>
+          the changes also underwent penetration testing as part of the broader validation process before being launched during my internship.
+        </p>
+
+        <h3>further considerations</h3>
+        <p>
+          one interesting limitation of process-local request coalescing is what happens when the api layer is scaled horizontally.
+        </p>
+        <p>
+          a javascript promise exists within the address space of a particular process. consequently, requests distributed across different server instances cannot directly await the same in-flight computation.
+        </p>
+        <p>
+          extending this coordination across replicas would require some form of shared state and distributed synchronization.
+        </p>
+        <p>
+          however, doing so introduces additional network dependencies, lock lifecycle management, and failure scenarios. the overhead of distributed coordination could potentially exceed the cost of simply allowing each replica to perform its own upstream computation.
+        </p>
+        <p>
+          whether that additional complexity is justified depends on the cost of the underlying workload and the extent of duplication across instances.
+        </p>
+
+        <h3>takeaways</h3>
+        <p>
+          this was one of my earlier experiences with performance engineering, and it influenced how i think about optimizing systems today.
+        </p>
+        <p>
+          often, when we encounter a performance problem, our first instinct is to make the underlying operation faster. optimize the sql query, improve the algorithm, or provision more computational resources.
+        </p>
+        <p>
+          but sometimes the more interesting question is whether the operation needed to happen in the first place.
+        </p>
+        <p>
+          by changing how concurrent requests coordinate access to shared resources, we can fundamentally reduce the amount of work the system performs without changing the implementation of the underlying computation.
+        </p>
+      
       </section>
     </main>
   </div>
